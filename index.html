@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FACE & HAIR — 얼굴형 분석 헤어스타일 추천</title>
+<meta name="claude:search" content="Upload a face photo and pick style preferences to get hairstyle recommendations. The page estimates face shape and skin tone in the browser, then ranks hairstyles with salon-ready tips and hair colors. Warm beige and terracotta look, Korean language. Also known as a hairstyle recommender or face shape analyzer.">
+
+<style>
+:root{
+  --bg:#faf6f1; --card:#fff; --ink:#2a211d; --mute:#7d7068; --line:#eadfd3;
+  --accent:#b5543a; --accent2:#e9c9b4; --accent-soft:#f7e6dc; --ok:#3f7d5a; --warn:#c0842b;
+  --radius:18px; --shadow:0 8px 30px rgba(80,50,30,.08);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:18px 28px;max-width:1100px;margin:0 auto}
+.logo{font-weight:800;letter-spacing:.14em;font-size:15px}
+.logo span{color:var(--accent)}
+.privacy-pill{font-size:12px;color:var(--ok);background:#e6f2eb;padding:6px 12px;border-radius:99px}
+main{max-width:1100px;margin:0 auto;padding:0 20px 80px}
+.hero{text-align:center;padding:30px 0 26px}
+.hero h1{font-size:clamp(28px,5vw,46px);line-height:1.25;letter-spacing:-.02em}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero p{color:var(--mute);margin-top:12px}
+.steps{display:flex;gap:8px;justify-content:center;margin:22px 0 28px;flex-wrap:wrap}
+.step-dot{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);padding:7px 14px;border-radius:99px;background:#f0e7dd}
+.step-dot b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#d9cbbd;color:#fff;font-size:11px}
+.step-dot.on{background:var(--ink);color:#fff}.step-dot.on b{background:var(--accent)}
+.step-dot.done{background:var(--accent-soft);color:var(--accent)}.step-dot.done b{background:var(--accent)}
+.panel{display:none;animation:fade .35s ease}
+.panel.show{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:28px;border:1px solid var(--line)}
+.card h2{font-size:20px;margin-bottom:4px}
+.card .sub{color:var(--mute);font-size:14px;margin-bottom:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+@media(max-width:800px){.grid2{grid-template-columns:1fr}.card{padding:20px}}
+
+/* upload */
+.drop{border:2px dashed var(--accent2);border-radius:var(--radius);min-height:360px;display:grid;place-items:center;text-align:center;padding:20px;cursor:pointer;transition:.2s;background:#fffaf6;position:relative;overflow:hidden}
+.drop:hover,.drop.drag{border-color:var(--accent);background:var(--accent-soft)}
+.drop .ico{font-size:44px}
+.drop strong{display:block;margin-top:10px}
+.drop small{color:var(--mute)}
+.drop img{max-width:100%;max-height:420px;border-radius:12px;display:block}
+.tips{list-style:none;display:grid;gap:10px;margin-top:6px}
+.tips li{display:flex;gap:10px;font-size:14px;padding:10px 12px;background:#fbf4ed;border-radius:12px}
+.tips li i{font-style:normal}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.btn{padding:13px 24px;border-radius:99px;font-weight:700;font-size:15px;transition:.15s}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.primary:hover{background:#9c432c}
+.btn.primary:disabled{background:#d8c8bd;cursor:not-allowed}
+.btn.ghost{background:#f0e7dd}
+.btn.ghost:hover{background:#e8dccf}
+.btn.line{border:1.5px solid var(--line);background:#fff}
+.link{color:var(--accent);text-decoration:underline;font-size:14px}
+
+/* options */
+.opt-group{padding:16px 0;border-top:1px solid var(--line)}
+.opt-group:first-child{border-top:0;padding-top:0}
+.opt-head{display:flex;align-items:baseline;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.opt-head h3{font-size:15px}
+.opt-head span{font-size:12px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:9px 16px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-size:14px;transition:.15s}
+.chip:hover{border-color:var(--accent2)}
+.chip.sel{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip small{display:block;font-size:11px;opacity:.7;line-height:1.2}
+.opts-layout{display:grid;grid-template-columns:260px 1fr;gap:22px;align-items:start}
+@media(max-width:800px){
+  .opts-layout{grid-template-columns:1fr}
+  .opts-layout .thumb-card{position:static}
+  .opts-layout .thumb-card img{width:110px;height:110px;object-fit:cover;margin:0 auto}
+  .opts-layout .thumb-ph{display:none}
+  .shape-pick{grid-template-columns:repeat(3,1fr)}
+}
+.thumb-card{position:sticky;top:12px}
+.thumb-card img{width:100%;border-radius:14px;display:block}
+.thumb-ph{aspect-ratio:3/4;border-radius:14px;background:#f3e9de;display:grid;place-items:center;color:var(--mute);font-size:13px;text-align:center;padding:10px}
+.shape-pick{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}
+@media(max-width:560px){.shape-pick{grid-template-columns:repeat(3,1fr)}}
+.shape-opt{border:1.5px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;background:#fff;font-size:13px}
+.shape-opt svg{width:44px;height:52px;display:block;margin:0 auto 4px}
+.shake{animation:shake .5s;border-radius:14px;outline:2px solid var(--accent);outline-offset:6px}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.shape-opt.sel{border-color:var(--accent);background:var(--accent-soft)}
+
+/* loading */
+.loading{text-align:center;padding:70px 20px}
+.spinner{width:46px;height:46px;border:4px solid var(--accent2);border-top-color:var(--accent);border-radius:50%;margin:0 auto 18px;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading .bar{width:260px;height:6px;border-radius:9px;background:#efe3d8;margin:16px auto 0;overflow:hidden}
+.loading .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .4s}
+
+/* results */
+.summary{display:grid;grid-template-columns:minmax(240px,340px) 1fr;gap:24px}
+@media(max-width:800px){.summary{grid-template-columns:1fr}}
+.canvas-wrap{position:relative}
+.canvas-wrap canvas{width:100%;border-radius:14px;display:block;background:#eee}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--accent-soft);color:var(--accent);margin-right:6px}
+.big-shape{font-size:30px;font-weight:800;margin:6px 0 2px}
+.bars{display:grid;gap:8px;margin:16px 0}
+.bar-row{display:grid;grid-template-columns:70px 1fr 42px;gap:10px;align-items:center;font-size:13px}
+.bar-row .track{height:8px;background:#f0e7dd;border-radius:9px;overflow:hidden}
+.bar-row .track i{display:block;height:100%;background:var(--accent2);border-radius:9px}
+.bar-row.top .track i{background:var(--accent)}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:6px}
+.metric{background:#fbf4ed;border-radius:12px;padding:10px 12px}
+.metric small{color:var(--mute);font-size:11px;display:block}
+.metric b{font-size:16px}
+.notice{margin-top:14px;font-size:13px;padding:10px 14px;border-radius:12px;background:#fff6e4;color:#8a5d12}
+.tone-row{display:flex;align-items:center;gap:12px;margin-top:14px}
+.swatch{width:38px;height:38px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
+.section-title{display:flex;align-items:center;justify-content:space-between;margin:34px 0 14px;gap:10px;flex-wrap:wrap}
+.section-title h2{font-size:22px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{padding:7px 14px;border-radius:99px;background:#f0e7dd;font-size:13px}
+.tab.on{background:var(--ink);color:#fff}
+.featured{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+@media(max-width:900px){.featured{grid-template-columns:1fr}}
+.style-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.style-card .art{background:linear-gradient(160deg,#f7e6dc,#efe0d0);padding:14px 0 0;position:relative;text-align:center}
+.style-card .art svg{width:150px;height:165px}
+.rank{position:absolute;left:12px;top:12px;font-size:12px;font-weight:800;background:var(--ink);color:#fff;padding:4px 10px;border-radius:99px}
+.score{position:absolute;right:12px;top:12px;font-size:12px;font-weight:800;background:#fff;color:var(--accent);padding:4px 10px;border-radius:99px}
+.style-card .body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
+.style-card h3{font-size:18px}
+.tags{display:flex;gap:5px;flex-wrap:wrap}
+.tag{font-size:11px;padding:3px 9px;border-radius:99px;background:#f3ebe2;color:#6a5a50}
+.tag.hot{background:var(--accent-soft);color:var(--accent)}
+.style-card p{font-size:14px;color:#51443d}
+.more{margin-top:auto;padding:10px;border-radius:12px;background:#f6eee6;font-size:13px;font-weight:700}
+.more:hover{background:#efe3d6}
+.detail{display:none;border-top:1px dashed var(--line);margin-top:6px;padding-top:12px;font-size:13.5px}
+.detail.open{display:block}
+.detail h4{font-size:13px;margin:10px 0 4px;color:var(--accent)}
+.detail ul{padding-left:18px;color:#51443d}
+.salon{background:#faf3eb;border-radius:10px;padding:10px 12px;font-style:italic;color:#51443d}
+.list{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+@media(max-width:800px){.list{grid-template-columns:1fr}}
+.list .style-card{flex-direction:row}
+.list .style-card .art{width:130px;flex:none;padding-top:20px}
+.list .style-card .art svg{width:104px;height:116px}
+.list .rank,.list .score{display:none}
+.list .score-inline{font-weight:800;color:var(--accent)}
+.palette{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.pal{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+.pal i{display:block;height:64px}
+.pal div{padding:8px 10px;font-size:13px;font-weight:700}
+.pal small{display:block;font-weight:400;color:var(--mute);font-size:11px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:800px){.two{grid-template-columns:1fr}}
+.avoid li,.guide li{margin-left:18px;font-size:14px;margin-bottom:4px}
+.live-tweak{background:#fbf4ed;border-radius:14px;padding:14px 16px;margin-top:14px}
+.live-tweak h4{font-size:13px;margin-bottom:8px}
+footer{text-align:center;color:var(--mute);font-size:12px;padding:30px 20px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(30px);background:var(--ink);color:#fff;padding:11px 20px;border-radius:99px;font-size:14px;opacity:0;transition:.3s;pointer-events:none;z-index:9}
+.toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">FACE<span>&amp;</span>HAIR</div>
+  <div class="privacy-pill">🔒 사진은 서버로 전송되지 않고 내 브라우저에서만 분석돼요</div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>내 얼굴에 맞는 <em>헤어스타일</em>,<br>사진 한 장으로 찾아보세요</h1>
+    <p>얼굴형·비율·피부톤을 분석하고, 원하는 분위기와 관리 난이도까지 반영해 맞춤 추천해 드려요.</p>
+  </section>
+
+  <div class="steps" id="steps">
+    <div class="step-dot on" data-s="1"><b>1</b>사진 올리기</div>
+    <div class="step-dot" data-s="2"><b>2</b>취향 선택</div>
+    <div class="step-dot" data-s="3"><b>3</b>분석 · 추천</div>
+  </div>
+
+  <!-- STEP 1 -->
+  <section class="panel show" id="p1">
+    <div class="card grid2">
+      <div>
+        <label class="drop" id="drop" for="file">
+          <div id="dropInner">
+            <div class="ico">📷</div>
+            <strong>얼굴 사진을 끌어놓거나 클릭해서 선택</strong>
+            <small>JPG · PNG · WEBP</small>
+          </div>
+        </label>
+        <input type="file" id="file" accept="image/*" hidden>
+      </div>
+      <div>
+        <h2>분석이 잘 되는 사진</h2>
+        <p class="sub">아래 조건일수록 정확도가 높아져요.</p>
+        <ul class="tips">
+          <li><i>👀</i>정면을 바라보는 사진 (고개 기울임 X)</li>
+          <li><i>💇</i>이마와 얼굴 옆선이 보이도록 머리를 넘기거나 묶은 상태</li>
+          <li><i>💡</i>자연광 · 필터/보정 없는 사진</li>
+          <li><i>🕶️</i>안경·마스크·모자 없이</li>
+        </ul>
+        <div class="btnrow">
+          <button class="btn primary" id="toOpts1" disabled>다음: 취향 선택</button>
+          <button class="btn line" id="skipPhoto">사진 없이 얼굴형 직접 고르기</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="panel" id="p2">
+    <div class="card">
+      <h2>어떤 스타일을 원하세요?</h2>
+      <p class="sub">선택할수록 추천이 정교해져요. 잘 모르겠으면 “상관없음”을 두세요.</p>
+      <div class="opts-layout">
+        <div class="thumb-card" id="thumbCard"></div>
+        <div id="optForm"></div>
+      </div>
+      <div class="btnrow">
+        <button class="btn ghost" id="back1">이전</button>
+        <button class="btn primary" id="analyze">분석하고 추천받기</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="panel" id="p3">
+    <div id="loading" class="card loading">
+      <div class="spinner"></div>
+      <strong id="loadMsg">분석 준비 중…</strong>
+      <div class="bar"><i id="loadBar"></i></div>
+    </div>
+    <div id="result" style="display:none"></div>
+  </section>
+</main>
+<footer>※ 본 결과는 사진 속 비율을 바탕으로 한 참고용 추천이에요. 실제 모질·두상·헤어 디자이너 상담에 따라 달라질 수 있어요.</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ DATA ============ */
+const SHAPES={
+  oval:{name:'계란형',key:'oval',desc:'가로세로 비율이 균형 잡힌 얼굴형. 대부분의 스타일을 소화할 수 있어요.',
+    fit:'균형 잡힌 비율을 그대로 살려줘요.',caution:'특별히 피할 스타일은 없지만 지나치게 얼굴을 덮는 스타일은 장점을 가려요.',
+    avoid:['얼굴 전체를 덮는 무거운 앞머리','과하게 볼륨을 준 옆머리'],tips:['이마·턱선을 드러내는 스타일로 균형을 강조해 보세요.','길이·분위기 선택의 폭이 넓으니 취향을 우선하세요.']},
+  round:{name:'둥근형',key:'round',desc:'가로세로 길이가 비슷하고 턱선이 부드러운 얼굴형.',
+    fit:'세로 라인을 만들어 얼굴이 갸름해 보이는 효과가 있어요.',caution:'옆볼륨이 커지면 얼굴이 더 동글어 보일 수 있어요.',
+    avoid:['턱선에서 끝나는 일자 단발','옆머리에 볼륨이 많은 펌','가로로 넓은 뱅'],tips:['윗머리 볼륨 + 옆머리는 얼굴선을 타고 떨어지게 하세요.','사이드 가르마나 긴 앞머리로 세로 라인을 만들어 주세요.']},
+  square:{name:'각진형',key:'square',desc:'이마와 턱선 폭이 비슷하고 턱 각이 뚜렷한 얼굴형.',
+    fit:'각진 턱선을 부드러운 곡선으로 풀어줘요.',caution:'턱선 높이에서 딱 끊기는 일자 라인은 각을 강조해요.',
+    avoid:['턱선 길이의 일자 보브','옆선을 바짝 붙인 스타일','정수리만 눌린 납작한 스타일'],tips:['레이어·웨이브로 턱선 주변을 부드럽게 만드세요.','가르마를 살짝 옮겨 비대칭 라인을 만들면 각이 덜 보여요.']},
+  heart:{name:'하트형',key:'heart',desc:'이마와 광대가 넓고 턱이 갸름한 얼굴형.',
+    fit:'이마를 부드럽게 커버하고 턱 쪽에 볼륨을 채워줘요.',caution:'윗머리 볼륨만 크면 하관이 더 좁아 보일 수 있어요.',
+    avoid:['윗머리만 부풀린 스타일','이마를 완전히 드러낸 올백','턱 위에서 끝나는 짧은 단발'],tips:['시스루·사이드 뱅으로 이마를 가려주세요.','턱선 아래에 웨이브·볼륨을 주면 균형이 맞아요.']},
+  oblong:{name:'긴형',key:'oblong',desc:'가로보다 세로가 긴 얼굴형. 이마·볼·턱이 고르게 길어요.',
+    fit:'가로 볼륨으로 얼굴 길이를 시각적으로 줄여줘요.',caution:'길고 볼륨 없는 스타일은 얼굴이 더 길어 보여요.',
+    avoid:['볼륨 없이 축 처진 긴 생머리','높게 세운 윗머리','이마를 다 드러낸 올백'],tips:['앞머리로 이마를 덮어 세로 길이를 줄이세요.','귀 옆·턱선 주변에 볼륨(레이어·웨이브)을 주세요.']}
+};
+const SHAPE_ORDER=['oval','round','square','heart','oblong'];
+const SH_IDX={oval:0,round:1,square:2,heart:3,oblong:4};
+
+const VIBES={natural:'내추럴',chic:'시크',cute:'귀여움',soft:'청순·부드러움',trendy:'트렌디',classic:'클래식·단정',edgy:'개성·힙'};
+const CONCERNS={bigface:'얼굴이 커 보여요',forehead:'이마가 넓거나 길어요',jaw:'턱선이 각져요',cheek:'광대가 도드라져요',thin:'머리숱이 적어요',flat:'머리가 납작해요',longface:'얼굴이 길어 보여요',frizz:'곱슬/부스스함이 고민'};
+const LEN_LABEL={short:'짧은 기장',medium:'중간 기장',long:'긴 기장'};
+const BANG_LABEL={none:'앞머리 없음',full:'풀뱅/앞머리',side:'사이드뱅',see:'시스루뱅'};
+
+/* sh: [계란,둥근,각진,하트,긴] / ty: [직모,웨이브,곱슬] */
+const STYLES=[
+ {id:'layer-m',n:'레이어드 미디엄',g:'f',len:'medium',sh:[5,4,4,4,3],v:['natural','soft','trendy'],ty:[2,2,1],b:'side',perm:false,care:2,fx:['flat','jaw','bigface'],
+  d:'어깨선 근처의 가벼운 레이어로 움직임을 준 가장 무난한 스타일.',o:'"어깨에 닿는 길이로 층을 가볍게 내주세요. 얼굴선 주변에 긴 레이어, 앞머리는 사이드로 흘리게요."',t:'드라이 후 끝만 롤브러시로 C컬을 넣으면 완성도가 올라가요.'},
+ {id:'c-bob',n:'C컬 단발 보브',g:'f',len:'short',sh:[5,2,3,4,4],v:['chic','classic','soft'],ty:[2,1,0],b:'none',perm:false,care:2,fx:['longface','thin'],
+  d:'턱선 라인에서 안쪽으로 말리는 깔끔한 단발. 목선이 드러나 세련돼요.',o:'"턱선 길이 보브에 끝은 안말림이 잘 되도록 단차 조금만 넣어주세요."',t:'둥근형·각진형은 턱선보다 살짝 길게(쇄골 위) 잘라야 부담이 적어요.'},
+ {id:'long-s',n:'롱 레이어드 S컬 웨이브',g:'f',len:'long',sh:[5,4,4,4,2],v:['soft','natural','classic'],ty:[1,2,2],b:'side',perm:true,care:3,fx:['flat','jaw','cheek'],
+  d:'가슴선 아래까지 내려오는 S컬 웨이브로 우아한 분위기를 연출해요.',o:'"가슴 아래 기장에 롱 레이어드, 얼굴선 주변부터 S컬 디지털펌이나 셋팅펌으로 해주세요."',t:'웨이브 에센스를 젖은 머리에 바르고 자연건조하면 컬이 오래가요.'},
+ {id:'see-long',n:'시스루뱅 롱헤어',g:'f',len:'long',sh:[5,4,3,5,5],v:['cute','soft','natural'],ty:[2,1,0],b:'see',perm:false,care:2,fx:['forehead','longface'],
+  d:'이마가 비치는 얇은 앞머리로 이마를 부드럽게 커버해요.',o:'"눈썹 위~눈썹 아래 길이의 시스루뱅, 옆은 얼굴 라인으로 자연스럽게 이어지게 해주세요."',t:'앞머리는 매일 아침 가볍게 드라이해야 모양이 유지돼요.'},
+ {id:'hush',n:'허쉬컷',g:'f',len:'medium',sh:[5,4,5,4,3],v:['trendy','natural','chic'],ty:[2,2,1],b:'side',perm:false,care:2,fx:['jaw','cheek','bigface','flat'],
+  d:'층을 크게 내 가볍고 볼륨감 있는 요즘 스타일. 얼굴선을 시선 분산해요.',o:'"허쉬컷으로 층을 크게 내고 얼굴선 따라 긴 레이어 넣어주세요. 끝은 가볍게 잘라주세요."',t:'뿌리 볼륨을 살리고 끝은 외말림/안말림 믹스로 연출해 보세요.'},
+ {id:'pixie',n:'픽시 숏컷',g:'f',len:'short',sh:[5,2,3,5,3],v:['chic','edgy','cute'],ty:[2,1,0],b:'side',perm:false,care:2,fx:[],
+  d:'귀·목선을 드러내는 짧고 경쾌한 컷. 이목구비가 또렷할수록 잘 어울려요.',o:'"윗머리는 3~5cm 남기고 옆·뒤는 짧게, 앞머리는 사이드로 길게 남겨주세요."',t:'4~5주마다 다듬어야 형태가 유지돼요.'},
+ {id:'hippie',n:'히피펌',g:'f',len:'medium',sh:[5,2,3,4,5],v:['trendy','edgy','natural'],ty:[0,2,2],b:'side',perm:true,care:2,fx:['thin','flat','longface'],
+  d:'잔웨이브로 볼륨과 질감을 주는 펌. 가로 볼륨이 필요한 긴 얼굴에 특히 좋아요.',o:'"히피펌 중간 굵기로, 뿌리 볼륨은 살리고 끝은 자연스럽게 잔웨이브로요."',t:'펌 후 3일은 머리를 묶지 말고, 전용 에센스로 컬을 정돈하세요.'},
+ {id:'long-st',n:'롱 스트레이트',g:'f',len:'long',sh:[5,3,3,4,1],v:['soft','classic','chic'],ty:[2,1,0],b:'none',perm:false,care:1,fx:['bigface','cheek'],
+  d:'윤기 나는 긴 생머리. 세로 라인이 강조돼 얼굴이 작아 보여요.',o:'"기장은 유지하고 끝만 다듬어 주세요. 얼굴선 주변에만 가벼운 레이어 넣어주세요."',t:'매직·클리닉으로 윤기를 관리하면 인상이 확 달라져요.'},
+ {id:'wolf',n:'울프컷',g:'u',len:'medium',sh:[5,4,4,4,3],v:['edgy','trendy','chic'],ty:[1,2,2],b:'full',perm:false,care:3,fx:['flat','bigface','jaw'],
+  d:'위는 짧고 아래는 긴 믹스 레이어. 개성 있고 힙한 분위기를 완성해요.',o:'"울프컷으로 윗부분은 층을 짧게, 뒤는 길게. 앞머리는 눈썹 아래로 둥글게요."',t:'볼륨 스프레이나 텍스처 제품으로 뿌리를 살려주세요.'},
+ {id:'layer-short',n:'레이어드 단발',g:'f',len:'short',sh:[5,3,4,4,5],v:['natural','cute','trendy'],ty:[2,2,1],b:'side',perm:false,care:2,fx:['longface','thin','flat'],
+  d:'턱선~어깨 사이에서 레이어로 볼륨과 가벼움을 동시에 챙겨요.',o:'"어깨 위 단발, 끝에 층을 내어 가볍게. 얼굴선 쪽 머리는 턱 아래까지 남겨주세요."',t:'펌 없이도 볼륨이 생겨서 관리가 쉬워요.'},
+ {id:'part-perm',n:'가르마펌',g:'m',len:'medium',sh:[5,4,4,4,3],v:['natural','soft','classic'],ty:[1,2,2],b:'side',perm:true,care:2,fx:['forehead','flat','thin'],
+  d:'가르마를 타 이마를 자연스럽게 열어주는 깔끔한 웨이브 스타일.',o:'"가르마펌으로 6:4 가르마, 앞머리는 이마를 살짝 가리는 길이로 볼륨 넣어주세요."',t:'드라이 시 가르마를 먼저 정하고 뿌리를 들어 올려 말려주세요.'},
+ {id:'dandy',n:'댄디컷',g:'m',len:'short',sh:[5,3,5,4,4],v:['classic','natural','chic'],ty:[2,1,1],b:'side',perm:false,care:1,fx:['jaw','forehead'],
+  d:'옆·뒤는 깔끔하게 윗머리는 자연스럽게. 면접·직장에도 좋은 정석 스타일.',o:'"댄디컷으로 옆은 가볍게 쳐주고 윗머리는 이마 살짝 덮는 길이로 해주세요."',t:'왁스는 소량만, 드라이로 방향을 잡아주면 충분해요.'},
+ {id:'leaf',n:'리프컷',g:'m',len:'medium',sh:[5,4,4,5,4],v:['soft','natural','trendy'],ty:[1,2,1],b:'side',perm:false,care:2,fx:['forehead','cheek','bigface'],
+  d:'앞머리와 옆머리를 잎사귀처럼 길게 내려 얼굴선을 부드럽게 감싸요.',o:'"리프컷으로 앞머리는 눈썹 아래, 옆머리는 귀를 덮는 길이로 잎사귀처럼 흐르게요."',t:'약한 컬 드라이만 해줘도 부드러운 분위기가 완성돼요.'},
+ {id:'crop',n:'크롭컷',g:'m',len:'short',sh:[5,3,4,3,5],v:['chic','trendy','edgy'],ty:[2,1,1],b:'full',perm:false,care:1,fx:['longface','forehead','thin'],
+  d:'짧은 일자 앞머리로 이마를 덮고 가로 라인을 강조하는 스타일.',o:'"크롭컷으로 앞머리는 눈썹 위로 일자에 가깝게, 옆·뒤는 짧게 쳐주세요."',t:'이마를 덮어 얼굴 길이를 줄여주니 긴 얼굴에 특히 좋아요.'},
+ {id:'two-block',n:'투블럭 컷',g:'m',len:'short',sh:[5,4,4,3,2],v:['classic','chic','natural'],ty:[2,2,1],b:'side',perm:false,care:1,fx:['bigface','jaw','flat'],
+  d:'옆·뒤를 짧게 치고 윗머리를 남겨 깔끔하고 시원한 인상을 줘요.',o:'"투블럭 컷으로 옆은 바리깡 3~6mm, 윗머리는 5~7cm로 남겨주세요."',t:'윗머리 볼륨을 높이면 둥근 얼굴이 갸름해 보여요.'},
+ {id:'slick',n:'슬릭백 / 포마드',g:'m',len:'short',sh:[5,4,4,3,2],v:['classic','chic','edgy'],ty:[2,1,1],b:'none',perm:false,care:3,fx:['flat','bigface'],
+  d:'이마를 시원하게 드러내 올려 넘긴 클래식하고 성숙한 스타일.',o:'"슬릭백으로 옆은 짧게, 윗머리는 길게 남겨 뒤로 넘길 수 있게 해주세요."',t:'워터 포마드로 광택을 조절하고, 이마가 긴 편이면 앞머리를 조금 내려주세요.'},
+ {id:'gail',n:'가일컷',g:'m',len:'short',sh:[5,2,3,5,5],v:['soft','cute','trendy'],ty:[2,1,0],b:'see',perm:false,care:1,fx:['forehead','longface','thin'],
+  d:'이마를 가볍게 덮는 시스루 앞머리 숏컷으로 부드러운 인상을 줘요.',o:'"가일컷으로 앞머리는 눈썹을 살짝 덮게, 옆은 귀를 드러내는 길이로 부탁드려요."',t:'앞머리 숱 조절을 해주면 아침 스타일링이 편해요.'},
+ {id:'long-wave-m',n:'장발 웨이브',g:'m',len:'long',sh:[5,3,4,4,2],v:['edgy','natural','trendy'],ty:[1,2,2],b:'side',perm:true,care:3,fx:['flat','cheek'],
+  d:'어깨까지 오는 자연스러운 웨이브. 분위기 있는 개성 스타일.',o:'"어깨 기장으로 층을 가볍게 내고 느슨한 웨이브펌 부탁드려요."',t:'샴푸·트리트먼트로 모발 건강을 꼭 관리해야 단정해 보여요.'}
+];
+
+const PALETTE={
+ warm:[['카키 브라운','#5b5334','차분하고 부드러운 웜톤'],['초코 브라운','#4a2e20','깊고 안정적'],['골드 브라운','#7a5230','따뜻하고 화사'],['코퍼 브라운','#8a4b2a','생기 있는 오렌지빛'],['베이지 브라운','#a07b57','밝고 부드러운 분위기']],
+ cool:[['블루 블랙','#1b2230','피부톤을 맑게'],['애쉬 브라운','#5a514d','회갈색의 차분함'],['모브 브라운','#5e4650','은은한 핑크 퍼플빛'],['로즈 브라운','#6d3f45','화사하고 여성스러움'],['애쉬 그레이','#7b8189','시크하고 트렌디']],
+ neutral:[['소프트 블랙','#26211f','자연스러운 블랙'],['다크 브라운','#3b2a22','단정한 기본 컬러'],['마호가니','#5a2f27','은은한 붉은기'],['밀크 브라운','#8b6a50','부드러운 중명도'],['올리브 브라운','#615a45','차분하고 세련']]
+};
+
+/* ============ STATE ============ */
+const S={img:null,url:null,opts:null,face:null,manualShape:null,photoMode:true,lenTab:'all',tone:null};
+const DEFAULT_OPTS={dir:'any',len:'any',type:'straight',thick:'normal',vibes:[],care:2,bangs:'any',perm:'yes',dye:'yes',occ:[],concerns:[],tone:'auto'};
+S.opts=JSON.parse(JSON.stringify(DEFAULT_OPTS));
+
+const OPT_CFG=[
+ {k:'dir',title:'스타일 방향',sub:'추천 스타일 성향',single:true,items:[['f','여성 스타일'],['m','남성 스타일'],['any','상관없음']]},
+ {k:'len',title:'희망 기장',sub:'원하는 길이',single:true,items:[['short','짧게'],['medium','중간'],['long','길게'],['any','상관없음']]},
+ {k:'type',title:'현재 모발 타입',sub:'자연 상태',single:true,items:[['straight','직모'],['wavy','반곱슬·웨이브'],['curly','강한 곱슬']]},
+ {k:'thick',title:'모량·굵기',single:true,items:[['thin','가늘고 숱 적음'],['normal','보통'],['thick','굵고 숱 많음']]},
+ {k:'vibes',title:'원하는 분위기',sub:'최대 3개',multi:3,items:Object.entries(VIBES)},
+ {k:'care',title:'스타일링 시간',sub:'매일 투자할 수 있는 정도',single:true,items:[[1,'5분 이내 · 간단'],[2,'10분 정도 · 보통'],[3,'공들여도 OK']]},
+ {k:'bangs',title:'앞머리',single:true,items:[['yes','있어도 좋아요'],['no','없는 게 좋아요'],['any','상관없음']]},
+ {k:'perm',title:'펌 가능 여부',single:true,items:[['yes','펌 가능'],['no','펌 싫어요']]},
+ {k:'dye',title:'염색 가능 여부',single:true,items:[['yes','염색 가능'],['no','자연모 유지']]},
+ {k:'occ',title:'주로 어울리고 싶은 상황',sub:'복수 선택',multi:4,items:[['daily','데일리'],['work','출근·학교'],['date','데이트'],['event','행사·모임']]},
+ {k:'concerns',title:'보완하고 싶은 고민',sub:'복수 선택',multi:4,items:Object.entries(CONCERNS)},
+ {k:'tone',title:'피부톤(퍼스널 톤)',sub:'염색 컬러 추천에 반영',single:true,items:[['auto','사진으로 자동 판정'],['warm','웜톤'],['cool','쿨톤'],['neutral','뉴트럴']]}
+];
+
+/* ============ HELPERS ============ */
+const $=s=>document.querySelector(s);
+const el=(h)=>{const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstChild};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)};
+function go(n){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('show'));
+  $('#p'+n).classList.add('show');
+  document.querySelectorAll('.step-dot').forEach(d=>{const s=+d.dataset.s;d.classList.toggle('on',s===n);d.classList.toggle('done',s<n)});
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ============ SHAPE ICONS ============ */
+function shapeIcon(k){
+  const p={oval:'M22 4C33 4 38 18 38 30c0 13-8 20-16 20S6 43 6 30C6 18 11 4 22 4Z',
+   round:'M22 6c11 0 18 9 18 21 0 12-8 22-18 22S4 39 4 27C4 15 11 6 22 6Z',
+   square:'M8 6h28c2 0 3 2 3 4v28c0 6-6 12-17 12S5 44 5 38V10c0-2 1-4 3-4Z',
+   heart:'M6 8c8-4 24-4 32 0 2 14-4 28-16 42C10 36 4 22 6 8Z',
+   oblong:'M22 2c9 0 14 12 14 26 0 14-6 24-14 24S8 42 8 28C8 14 13 2 22 2Z'}[k];
+  return `<svg viewBox="0 0 44 54"><path d="${p}" fill="#f2d3b8" stroke="#b5543a" stroke-width="2"/></svg>`;
+}
+
+/* ============ HAIR ILLUSTRATION ============ */
+function hairSVG(s,color){
+  const c=color||'#3b2a22',skin='#f4d6bd';
+  let back='';
+  if(s.len==='long')back=`<path d="M50 100C36 150 44 200 58 214h84c14-14 22-64 8-114Z" fill="${c}"/>`;
+  else if(s.len==='medium')back=`<path d="M52 100C44 132 50 160 62 170h76c12-10 18-38 10-70Z" fill="${c}"/>`;
+  else if(s.g==='f')back=`<path d="M54 100C50 122 54 138 64 142h72c10-4 14-20 10-42Z" fill="${c}"/>`;
+  let curl='';
+  if(s.perm||s.ty[1]===2&&s.ty[0]<2){const y=s.len==='long'?200:s.len==='medium'?168:140;
+    curl=`<g fill="${c}"><circle cx="58" cy="${y}" r="8"/><circle cx="142" cy="${y}" r="8"/><circle cx="66" cy="${y+6}" r="7"/><circle cx="134" cy="${y+6}" r="7"/></g>`}
+  const face=`<rect x="88" y="150" width="24" height="30" rx="8" fill="${skin}"/><ellipse cx="100" cy="112" rx="40" ry="50" fill="${skin}"/>`;
+  const feat=`<g fill="#3a2a22"><ellipse cx="85" cy="118" rx="3" ry="3.6"/><ellipse cx="115" cy="118" rx="3" ry="3.6"/></g><path d="M92 140q8 6 16 0" stroke="#b5543a" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M96 124q4 6 8 0" stroke="#d9b49a" stroke-width="1.8" fill="none"/>`;
+  let cap=`<path d="M58 110C54 48 146 48 142 110C138 86 124 72 100 72C76 72 62 86 58 110Z" fill="${c}"/>`;
+  let bang='';
+  if(s.b==='full')bang=`<path d="M58 100C58 52 142 52 142 100V94C118 84 82 84 58 94Z" fill="${c}"/>`;
+  else if(s.b==='side')bang=`<path d="M58 104C56 54 144 50 142 104C140 88 118 70 100 88C84 78 68 88 58 104Z" fill="${c}"/>`;
+  else if(s.b==='see')bang=`<path d="M60 100C60 56 140 56 140 100V92C116 84 84 84 60 92Z" fill="${c}" opacity=".6"/>`;
+  const short=s.len==='short'&&s.g==='m'?`<path d="M58 110v-12h6v16Zm84 0v-12h-6v16Z" fill="${c}" opacity=".7"/>`:'';
+  return `<svg viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg">${back}${curl}${face}${feat}${cap}${bang}${short}</svg>`;
+}
+
+/* ============ PHOTO ============ */
+const drop=$('#drop');
+['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('drag')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('drag')}));
+drop.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];if(f)loadFile(f)});
+$('#file').addEventListener('change',e=>{const f=e.target.files[0];if(f)loadFile(f)});
+function loadFile(f){
+  if(!f.type.startsWith('image/')){toast('이미지 파일만 올릴 수 있어요');return}
+  if(S.url)URL.revokeObjectURL(S.url);
+  S.url=URL.createObjectURL(f);
+  const img=new Image();
+  img.onload=()=>{S.img=img;S.photoMode=true;$('#dropInner').innerHTML=`<img src="${S.url}" alt="업로드한 사진"><small style="display:block;margin-top:8px">다른 사진을 선택하려면 클릭하세요</small>`;$('#toOpts1').disabled=false};
+  img.onerror=()=>toast('사진을 불러오지 못했어요');
+  img.src=S.url;
+}
+$('#toOpts1').onclick=()=>{S.photoMode=true;buildOpts();go(2)};
+$('#skipPhoto').onclick=()=>{S.photoMode=false;S.img=null;buildOpts();go(2)};
+$('#back1').onclick=()=>go(1);
+
+/* ============ OPTIONS UI ============ */
+function buildOpts(){
+  const tc=$('#thumbCard');
+  tc.innerHTML=S.photoMode&&S.url?`<img src="${S.url}" alt="내 사진">`:`<div class="thumb-ph">사진 없이 진행 중<br>얼굴형을 직접 선택해요</div>`;
+  const f=$('#optForm');f.innerHTML='';
+  if(!S.photoMode){
+    const g=el(`<div class="opt-group" id="shapeGroup"><div class="opt-head"><h3>내 얼굴형 <b style="color:var(--accent)">*필수</b></h3><span>가장 비슷한 것을 선택</span></div><div class="shape-pick"></div></div>`);
+    SHAPE_ORDER.forEach(k=>{
+      const b=el(`<button class="shape-opt ${S.manualShape===k?'sel':''}" data-k="${k}">${shapeIcon(k)}${SHAPES[k].name}</button>`);
+      b.onclick=()=>{S.manualShape=k;g.querySelectorAll('.shape-opt').forEach(x=>x.classList.toggle('sel',x===b))};
+      g.querySelector('.shape-pick').appendChild(b);
+    });
+    f.appendChild(g);
+  }
+  OPT_CFG.forEach(cfg=>{
+    if(!S.photoMode&&cfg.k==='tone'&&S.opts.tone==='auto')S.opts.tone='neutral';
+    const g=el(`<div class="opt-group"><div class="opt-head"><h3>${cfg.title}</h3>${cfg.sub?`<span>${cfg.sub}</span>`:''}</div><div class="chips"></div></div>`);
+    const cs=g.querySelector('.chips');
+    cfg.items.forEach(([val,label])=>{
+      if(!S.photoMode&&cfg.k==='tone'&&val==='auto')return;
+      const sel=cfg.single?S.opts[cfg.k]===val:S.opts[cfg.k].includes(val);
+      const ch=el(`<button class="chip ${sel?'sel':''}">${label}</button>`);
+      ch.onclick=()=>{
+        if(cfg.single){S.opts[cfg.k]=val;cs.querySelectorAll('.chip').forEach(x=>x.classList.toggle('sel',x===ch))}
+        else{const a=S.opts[cfg.k],i=a.indexOf(val);
+          if(i>=0){a.splice(i,1);ch.classList.remove('sel')}
+          else{if(a.length>=cfg.multi){toast(`최대 ${cfg.multi}개까지 선택할 수 있어요`);return}a.push(val);ch.classList.add('sel')}}
+      };
+      cs.appendChild(ch);
+    });
+    f.appendChild(g);
+  });
+}
+
+/* ============ FACE ANALYSIS ============ */
+const FA_BASE='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/';
+let faReady=null;
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('script'));document.head.appendChild(s)})}
+function prepFaceApi(setMsg){
+  if(faReady)return faReady;
+  faReady=(async()=>{
+    setMsg('얼굴 인식 엔진을 불러오는 중…',15);
+    // http(s) 배포 시엔 같은 폴더의 파일을, 안 되면 CDN을 사용
+    try{await loadScript('lib/face-api.js')}catch(e){await loadScript(FA_BASE+'dist/face-api.js')}
+    setMsg('얼굴 인식 모델을 불러오는 중…',40);
+    const bases=['models',FA_BASE+'model'];let lastErr;
+    for(const b of bases){
+      try{
+        await faceapi.nets.tinyFaceDetector.loadFromUri(b);
+        await faceapi.nets.faceLandmark68Net.loadFromUri(b);
+        lastErr=null;break;
+      }catch(e){lastErr=e}
+    }
+    if(lastErr)throw lastErr;
+  })();
+  faReady.catch(()=>{faReady=null});
+  return faReady;
+}
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const sig=x=>1/(1+Math.exp(-x*4));
+function measure(P){
+  const cheekW=dist(P[1],P[15]),jawW=dist(P[4],P[12]),chinW=dist(P[6],P[10]);
+  const browMid={x:(P[21].x+P[22].x)/2,y:(P[21].y+P[22].y)/2};
+  const browW=dist(P[17],P[26]);
+  const mid=dist(browMid,P[33]),lower=dist(P[33],P[8]);
+  const foreheadH=mid*1.05;
+  const faceLen=dist(browMid,P[8])+foreheadH;
+  const lw=faceLen/cheekW,jr=jawW/cheekW,cr=chinW/cheekW,fr=browW/cheekW;
+  // 얼굴 기울기/돌아감 경고용
+  const tilt=Math.abs(Math.atan2(P[45].y-P[36].y,P[45].x-P[36].x)*180/Math.PI);
+  const leftD=dist(P[30],P[0]),rightD=dist(P[30],P[16]);
+  const yaw=Math.abs(leftD-rightD)/(leftD+rightD);
+  // 얼굴 좌우 대칭도
+  const cx=(P[27].x+P[8].x)/2;
+  return {cheekW,jawW,chinW,faceLen,lw,jr,cr,fr,tilt,yaw,mid,lower,foreheadH,browMid};
+}
+function classify(m){
+  const raw={
+    oblong:sig((m.lw-1.38)/0.06),
+    round:sig((1.31-m.lw)/0.06)*sig((m.jr-0.74)/0.08),
+    square:sig((m.jr-0.80)/0.06)*sig((m.cr-0.42)/0.05)*sig((1.42-m.lw)/0.1),
+    heart:sig((0.80-m.jr)/0.06)*sig((0.46-m.cr)/0.05)
+  };
+  const mx=Math.max(...Object.values(raw));
+  raw.oval=0.45+0.4*(1-mx);
+  const sum=Object.values(raw).reduce((a,b)=>a+b,0);
+  const p={};for(const k in raw)p[k]=raw[k]/sum;
+  const best=Object.keys(p).sort((a,b)=>p[b]-p[a])[0];
+  return {p,best};
+}
+function sampleSkin(ctx,P){
+  const pts=[[(P[2].x+P[31].x)/2,(P[2].y+P[31].y)/2],[(P[14].x+P[35].x)/2,(P[14].y+P[35].y)/2]];
+  let R=[],G=[],B=[];
+  pts.forEach(([x,y])=>{
+    const r=Math.max(3,Math.round(dist(P[1],P[15])*0.03));
+    const d=ctx.getImageData(Math.round(x-r),Math.round(y-r),r*2,r*2).data;
+    for(let i=0;i<d.length;i+=4){R.push(d[i]);G.push(d[i+1]);B.push(d[i+2])}
+  });
+  const med=a=>{a.sort((x,y)=>x-y);return a[a.length>>1]};
+  const r=med(R),g=med(G),b=med(B);
+  const L=0.299*r+0.587*g+0.114*b;
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let h=0;
+  if(mx!==mn){const d=mx-mn;h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}
+  const tone=h>27?'warm':h<19?'cool':'neutral';
+  const depth=L>190?'light':L>140?'mid':'deep';
+  return {rgb:[r,g,b],L,h,tone,depth};
+}
+function drawOverlay(canvas,img,P,m){
+  const MAX=720;const sc=Math.min(1,MAX/Math.max(img.naturalWidth,img.naturalHeight));
+  canvas.width=Math.round(img.naturalWidth*sc);canvas.height=Math.round(img.naturalHeight*sc);
+  const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  return ctx;
+}
+function paintLines(ctx,P,m){
+  ctx.lineWidth=2;ctx.strokeStyle='rgba(181,84,58,.95)';ctx.fillStyle='#fff';
+  const line=(a,b,c)=>{ctx.strokeStyle=c;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()};
+  ctx.save();ctx.setLineDash([6,4]);
+  line(P[1],P[15],'#ffd27a');line(P[4],P[12],'#7ad0ff');line(P[17],P[26],'#b8ff9a');
+  const top={x:m.browMid.x-(P[33].x-m.browMid.x)*1.05,y:m.browMid.y-(P[33].y-m.browMid.y)*1.05};
+  line(top,P[8],'#ffffff');ctx.restore();
+  ctx.strokeStyle='rgba(255,255,255,.9)';ctx.beginPath();P.slice(0,17).forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+  P.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,2,0,7);ctx.fillStyle='rgba(181,84,58,.95)';ctx.fill()});
+}
+
+async function runAnalysis(){
+  if(!S.photoMode&&!S.manualShape){
+    const g=$('#shapeGroup');
+    if(g){window.scrollTo(0,g.getBoundingClientRect().top+scrollY-120);g.classList.remove('shake');void g.offsetWidth;g.classList.add('shake')}
+    toast('먼저 내 얼굴형을 선택해 주세요');return;
+  }
+  go(3);$('#loading').style.display='';$('#result').style.display='none';
+  const setMsg=(t,p)=>{$('#loadMsg').textContent=t;$('#loadBar').style.width=p+'%'};
+  S.face=null;S.tone=null;
+  if(!S.photoMode){
+    S.face={manual:true,best:S.manualShape};
+    setMsg('추천 계산 중…',90);
+    await new Promise(r=>setTimeout(r,500));
+    showResult();return;
+  }
+  try{
+    await prepFaceApi(setMsg);
+    setMsg('얼굴을 찾는 중…',65);
+    const MAX=720;const sc=Math.min(1,MAX/Math.max(S.img.naturalWidth,S.img.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.round(S.img.naturalWidth*sc);c.height=Math.round(S.img.naturalHeight*sc);
+    c.getContext('2d').drawImage(S.img,0,0,c.width,c.height);
+    let det=await faceapi.detectSingleFace(c,new faceapi.TinyFaceDetectorOptions({inputSize:512,scoreThreshold:.4})).withFaceLandmarks();
+    if(!det)det=await faceapi.detectSingleFace(c,new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.25})).withFaceLandmarks();
+    if(!det){S.face={fail:true};showResult();return}
+    setMsg('얼굴 비율을 계산하는 중…',85);
+    const P=det.landmarks.positions;
+    const m=measure(P),cl=classify(m);
+    const skin=sampleSkin(c.getContext('2d'),P);
+    S.face={P,m,cl,best:cl.best,skin,canvas:c,score:det.detection.score};
+    await new Promise(r=>setTimeout(r,300));
+    showResult();
+  }catch(e){
+    console.error(e);
+    S.face={error:true};showResult();
+  }
+}
+$('#analyze').onclick=runAnalysis;
+
+/* ============ RECOMMENDATION ============ */
+function currentShape(){return S.manualShape&&S.face&&!S.face.manual?S.manualShape:(S.face&&S.face.best)||S.manualShape||'oval'}
+function currentTone(){
+  if(S.opts.tone!=='auto')return S.opts.tone;
+  return S.face&&S.face.skin?S.face.skin.tone:'neutral';
+}
+function rank(){
+  const o=S.opts,shape=currentShape(),si=SH_IDX[shape];
+  const m=S.face&&S.face.m;
+  const tallForehead=m&&(m.mid/m.lower>0.78);
+  const typeIdx={straight:0,wavy:1,curly:2}[o.type];
+  const list=[];
+  STYLES.forEach(s=>{
+    if(o.dir==='f'&&s.g==='m')return;
+    if(o.dir==='m'&&s.g==='f')return;
+    let sc=38+s.sh[si]*8;const why=[],warn=[];
+    const shp=s.sh[si];
+    if(shp>=4)why.push(`${SHAPES[shape].name} 얼굴형과 잘 맞아요. ${SHAPES[shape].fit}`);
+    else if(shp===3)why.push(`${SHAPES[shape].name} 얼굴형에 무난하게 어울려요. 레이어·가르마로 보완하면 좋아요.`);
+    else warn.push(`${SHAPES[shape].name} 얼굴형에선 보완이 필요해요. ${SHAPES[shape].caution}`);
+    if(o.len!=='any'){if(s.len===o.len){sc+=9;why.push(`원하는 ${LEN_LABEL[o.len]}에 해당해요.`)}else{sc-=(Math.abs(['short','medium','long'].indexOf(s.len)-['short','medium','long'].indexOf(o.len))*8);}}
+    const vm=s.v.filter(v=>o.vibes.includes(v));
+    if(vm.length){sc+=vm.length*5;why.push(`원하는 분위기(${vm.map(v=>VIBES[v]).join('·')})와 맞아요.`)}
+    // 모발
+    let ts=s.ty[typeIdx];
+    if(s.perm&&o.perm==='no'){
+      if(typeIdx>0&&s.ty[typeIdx]===2){ts=2;why.push('이미 있는 웨이브/곱슬을 활용해 펌 없이도 가능해요.')}
+      else{sc-=18;warn.push('펌이 필요한 스타일이에요.')}
+    }else if(s.perm){why.push('펌으로 볼륨과 컬을 만들어요.');ts=Math.max(ts,1.5)}
+    sc+=(ts-1)*5;
+    if(ts===0)warn.push('현재 모발 타입에는 손질이 까다로울 수 있어요.');
+    if(o.thick==='thin'&&(s.fx.includes('thin')||s.fx.includes('flat'))){sc+=4;why.push('머리숱이 적어도 볼륨이 살아나는 스타일이에요.')}
+    if(o.thick==='thick'&&s.len==='short'&&s.id==='slick')sc-=3;
+    if(o.thick==='thick'&&(s.id==='hush'||s.id==='layer-m'||s.id==='wolf')){sc+=3;why.push('층을 내어 숱 많은 머리가 가벼워져요.')}
+    // 관리
+    if(s.care>o.care){sc-=(s.care-o.care)*6;warn.push('손이 좀 더 가는 스타일이에요.')}
+    else if(s.care<=o.care&&o.care>1&&s.care===1)sc+=1;
+    if(s.care<=o.care)why.push(`관리 난이도 ${['','쉬움','보통','높음'][s.care]} — 원하는 수준 이내예요.`);
+    // 앞머리
+    const hasB=s.b!=='none';
+    if(o.bangs==='yes'&&hasB){sc+=5;why.push(`${BANG_LABEL[s.b]}로 원하는 앞머리를 반영했어요.`)}
+    if(o.bangs==='yes'&&!hasB)sc-=6;
+    if(o.bangs==='no'&&hasB){sc-=14;warn.push('앞머리가 포함된 스타일이에요.')}
+    if(o.bangs==='no'&&!hasB)sc+=2;
+    if(tallForehead&&hasB){sc+=3;why.push('이마가 긴 편이라 앞머리가 비율을 맞춰줘요.')}
+    // 고민
+    const fx=s.fx.filter(f=>o.concerns.includes(f));
+    if(fx.length){sc+=fx.length*5;why.push(`고민(${fx.map(f=>CONCERNS[f]).join(' · ')})을 보완해줘요.`)}
+    // 상황
+    if(o.occ.includes('work')&&(s.v.includes('classic')||s.v.includes('natural')||s.v.includes('soft')))sc+=2;
+    if(o.occ.includes('date')&&(s.v.includes('soft')||s.v.includes('cute')))sc+=2;
+    if(o.occ.includes('event')&&(s.v.includes('chic')||s.v.includes('classic')||s.v.includes('trendy')))sc+=2;
+    const score=Math.max(52,Math.min(98,Math.round(sc*0.92+4)));
+    list.push({s,score,why,warn});
+  });
+  list.sort((a,b)=>b.score-a.score);
+  return list;
+}
+
+/* ============ RESULT VIEW ============ */
+const toneName={warm:'웜톤',cool:'쿨톤',neutral:'뉴트럴'};
+const depthName={light:'밝은 편',mid:'중간',deep:'어두운 편'};
+function colorPicks(){
+  const t=currentTone();const arr=PALETTE[t].map(x=>x.slice());
+  const lum=h=>{const n=parseInt(h.slice(1),16);return .299*(n>>16)+.587*((n>>8)&255)+.114*(n&255)};
+  arr.sort((a,b)=>lum(a[1])-lum(b[1]));
+  const depth=S.face&&S.face.skin?S.face.skin.depth:'mid';
+  if(depth==='deep')return arr.slice(0,3);
+  if(depth==='light')return arr.slice(2,5);
+  return arr.slice(1,4);
+}
+function cardHTML(r,i,mode){
+  const s=r.s,col=colorPicks()[0][1];
+  const tags=[LEN_LABEL[s.len],BANG_LABEL[s.b],s.perm?'펌 필요':'펌 없이 가능',`관리 ${['','쉬움','보통','높음'][s.care]}`];
+  const vt=s.v.map(v=>VIBES[v]);
+  const detail=`<div class="detail" id="d-${s.id}">
+    <h4>✔ 어울리는 이유</h4><ul>${r.why.map(w=>`<li>${w}</li>`).join('')||'<li>취향 조건과 얼굴형 기준으로 선별했어요.</li>'}</ul>
+    ${r.warn.length?`<h4>⚠ 참고할 점</h4><ul>${r.warn.map(w=>`<li>${w}</li>`).join('')}</ul>`:''}
+    <h4>💬 미용실에서 이렇게 말해보세요</h4><div class="salon">${s.o}</div>
+    <h4>🪄 스타일링 팁</h4><ul><li>${s.t}</li></ul></div>`;
+  return `<div class="style-card">
+    <div class="art">${mode==='feat'?`<span class="rank">TOP ${i+1}</span><span class="score">${r.score}% 매칭</span>`:''}${hairSVG(s,col)}</div>
+    <div class="body">
+      <h3>${s.n}${mode==='list'?` <span class="score-inline" style="font-size:14px">${r.score}%</span>`:''}</h3>
+      <div class="tags">${tags.map((t,k)=>`<span class="tag ${k===0?'hot':''}">${t}</span>`).join('')}${vt.map(t=>`<span class="tag">#${t}</span>`).join('')}</div>
+      <p>${s.d}</p>
+      <button class="more" data-d="d-${s.id}">자세히 보기</button>
+      ${detail}
+    </div></div>`;
+}
+function showResult(){
+  $('#loading').style.display='none';
+  const root=$('#result');root.style.display='';
+  const f=S.face;
+  if(f&&(f.fail||f.error)){
+    root.innerHTML=`<div class="card"><h2>${f.fail?'얼굴을 찾지 못했어요':'분석 엔진을 불러오지 못했어요'}</h2>
+      <p class="sub" style="margin-top:6px">${f.fail?'정면 사진, 밝은 조명, 얼굴이 크게 나온 사진으로 다시 시도해 주세요.':'인터넷 연결을 확인하고 다시 시도하거나, 얼굴형을 직접 선택해 진행할 수 있어요.'}</p>
+      <div class="btnrow"><button class="btn primary" id="rtry">다른 사진으로 다시</button><button class="btn line" id="rmanual">얼굴형 직접 선택하기</button></div></div>`;
+    $('#rtry').onclick=()=>go(1);
+    $('#rmanual').onclick=()=>{S.photoMode=false;buildOpts();go(2)};
+    return;
+  }
+  renderResult();
+}
+function renderResult(){
+  const root=$('#result');const f=S.face;const shape=currentShape();const sh=SHAPES[shape];
+  const ranked=rank();
+  const filtered=S.lenTab==='all'?ranked:ranked.filter(r=>r.s.len===S.lenTab);
+  const top=ranked.slice(0,3);
+  const rest=filtered.filter(r=>!top.includes(r)||S.lenTab!=='all');
+  const listItems=S.lenTab==='all'?ranked.slice(3):filtered;
+  const tone=currentTone();
+  const picks=colorPicks();
+  const analysisHTML=f.manual?`
+     <div><span class="badge">직접 선택</span><div class="big-shape">${sh.name}</div><p class="sub" style="margin:0">${sh.desc}</p></div>`:(()=>{
+    const m=f.m,p=f.cl.p;
+    const order=Object.keys(p).sort((a,b)=>p[b]-p[a]);
+    const warns=[];
+    if(m.tilt>8)warns.push('사진 속 얼굴이 기울어져 있어요.');
+    if(m.yaw>0.18)warns.push('얼굴이 한쪽으로 돌아가 있어 정확도가 낮을 수 있어요.');
+    if(f.score<0.7)warns.push('얼굴 인식 신뢰도가 낮아요. 정면·밝은 사진을 권장해요.');
+    return `<div><span class="badge">자동 분석</span><span class="badge" style="background:#eef">정확도 ${Math.round(f.score*100)}%</span>
+      <div class="big-shape">${sh.name}${S.manualShape&&S.manualShape!==f.best?' <small style="font-size:13px;color:var(--mute)">(직접 수정됨)</small>':''}</div>
+      <p class="sub" style="margin:0">${sh.desc}</p>
+      <div class="bars">${order.map((k,i)=>`<div class="bar-row ${i===0?'top':''}"><span>${SHAPES[k].name}</span><div class="track"><i style="width:${Math.round(p[k]*100)}%"></i></div><b>${Math.round(p[k]*100)}%</b></div>`).join('')}</div>
+      <div class="metrics">
+        <div class="metric"><small>얼굴 세로:가로</small><b>${m.lw.toFixed(2)} : 1</b></div>
+        <div class="metric"><small>턱폭 / 광대폭</small><b>${Math.round(m.jr*100)}%</b></div>
+        <div class="metric"><small>이마(눈썹)폭 / 광대폭</small><b>${Math.round(m.fr*100)}%</b></div>
+        <div class="metric"><small>이마 길이 비율</small><b>${m.mid/m.lower>0.78?'긴 편':m.mid/m.lower<0.6?'짧은 편':'보통'}</b></div>
+      </div>
+      ${warns.length?`<div class="notice">⚠ ${warns.join(' ')} 아래에서 얼굴형을 직접 바꿔볼 수 있어요.</div>`:''}
+      ${f.skin?`<div class="tone-row"><div class="swatch" style="background:rgb(${f.skin.rgb.join(',')})"></div><div><b>피부톤 ${depthName[f.skin.depth]} · ${toneName[f.skin.tone]} 경향</b><div style="font-size:12px;color:var(--mute)">조명에 따라 오차가 있어요. 선택 단계에서 직접 고를 수도 있어요.</div></div></div>`:''}
+    </div>`})();
+  root.innerHTML=`
+  <div class="card summary">
+    ${f.manual?`<div class="thumb-ph" style="min-height:240px">${shapeIcon(shape).replace('<svg','<svg style="width:90px;height:108px"')}</div>`:`<div class="canvas-wrap"><canvas id="cv"></canvas><div style="font-size:11px;color:var(--mute);margin-top:6px">노랑=광대폭 · 파랑=턱폭 · 초록=눈썹폭 · 흰선=추정 얼굴길이</div></div>`}
+    ${analysisHTML}
+  </div>
+  <div class="live-tweak"><h4>👤 결과가 다르다면 얼굴형을 직접 바꿔보세요 (즉시 재추천)</h4>
+    <div class="chips" id="shapeChips">${SHAPE_ORDER.map(k=>`<button class="chip ${k===shape?'sel':''}" data-k="${k}">${SHAPES[k].name}</button>`).join('')}</div></div>
+
+  <div class="section-title"><h2>✨ 가장 잘 어울리는 TOP 3</h2></div>
+  <div class="featured">${top.map((r,i)=>cardHTML(r,i,'feat')).join('')}</div>
+
+  <div class="section-title"><h2>다른 추천 스타일</h2>
+    <div class="tabs" id="lenTabs">${[['all','전체'],['short','짧은'],['medium','중간'],['long','긴']].map(([k,l])=>`<button class="tab ${S.lenTab===k?'on':''}" data-k="${k}">${l}</button>`).join('')}</div></div>
+  <div class="list">${listItems.length?listItems.map((r,i)=>cardHTML(r,i+3,'list')).join(''):'<p style="color:var(--mute)">해당 기장의 추천 스타일이 없어요.</p>'}</div>
+
+  <div class="section-title"><h2>🎨 어울리는 헤어 컬러 <small style="font-size:13px;color:var(--mute);font-weight:400">${toneName[tone]} 기준</small></h2></div>
+  <div class="card">
+    ${S.opts.dye==='no'?`<p class="sub">자연모를 유지하는 선택이라, 아래 컬러는 참고용이에요. 대신 <b>윤기 케어(클리닉·헤어오일)</b>로 피부톤을 밝혀 보세요.</p>`:`<p class="sub">피부톤 대비를 고려한 추천이에요. 염색 후 탈색·톤다운 관리도 함께 확인하세요.</p>`}
+    <div class="palette">${picks.map(c=>`<div class="pal"><i style="background:${c[1]}"></i><div>${c[0]}<small>${c[2]}</small></div></div>`).join('')}</div>
+  </div>
+
+  <div class="section-title"><h2>📌 ${sh.name} 얼굴형 가이드</h2></div>
+  <div class="two">
+    <div class="card"><h2 style="font-size:17px">이런 점을 활용하세요</h2><ul class="guide" style="margin-top:10px">${sh.tips.map(t=>`<li>${t}</li>`).join('')}</ul></div>
+    <div class="card"><h2 style="font-size:17px">이런 스타일은 피하세요</h2><ul class="avoid" style="margin-top:10px">${sh.avoid.map(t=>`<li>${t}</li>`).join('')}</ul></div>
+  </div>
+
+  <div class="btnrow" style="margin-top:28px">
+    <button class="btn ghost" id="editOpts">선택 수정하기</button>
+    <button class="btn line" id="copyRes">결과 요약 복사</button>
+    <button class="btn primary" id="again">다른 사진으로 다시</button>
+  </div>`;
+  if(!f.manual){
+    const cv=$('#cv');const ctx=drawOverlay(cv,S.img,f.P,f.m);
+    // 분석 캔버스는 720px 기준 좌표이므로 동일 스케일로 그리기
+    cv.width=f.canvas.width;cv.height=f.canvas.height;
+    ctx.drawImage(f.canvas,0,0);paintLines(ctx,f.P,f.m);
+  }
+  root.querySelectorAll('.more').forEach(b=>b.onclick=()=>{const d=document.getElementById(b.dataset.d);d.classList.toggle('open');b.textContent=d.classList.contains('open')?'접기':'자세히 보기'});
+  $('#shapeChips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{S.manualShape=c.dataset.k;renderResult()});
+  $('#lenTabs').querySelectorAll('.tab').forEach(t=>t.onclick=()=>{S.lenTab=t.dataset.k;renderResult()});
+  $('#editOpts').onclick=()=>{buildOpts();go(2)};
+  $('#again').onclick=()=>{S.manualShape=null;go(1)};
+  $('#copyRes').onclick=()=>{
+    const txt=`[FACE&HAIR 결과]\n얼굴형: ${sh.name}\nTOP3: ${top.map(r=>`${r.s.n}(${r.score}%)`).join(', ')}\n추천 컬러: ${picks.map(c=>c[0]).join(', ')}`;
+    navigator.clipboard.writeText(txt).then(()=>toast('결과를 복사했어요'),()=>toast('복사에 실패했어요'));
+  };
+}
+</script>
+</body>
+</html>
